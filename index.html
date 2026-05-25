@@ -1,0 +1,2088 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FocusWord Reader</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#f5f3ee" />
+  <style>
+    :root {
+      --bg: #f5f3ee;
+      --surface: #fffdf8;
+      --panel: #ebe7df;
+      --fg: #181713;
+      --muted: #6f6a60;
+      --border: #d8d1c4;
+      --accent: #c6262e;
+      --accent-soft: color-mix(in oklch, var(--accent) 13%, transparent);
+      --green: #1f7a5a;
+      --shadow: 0 20px 60px rgba(31, 28, 22, 0.11);
+      --font-body: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-display: "Iowan Old Style", Charter, Georgia, serif;
+      --font-mono: "SF Mono", Consolas, ui-monospace, monospace;
+      --font-reading: var(--font-display);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { color-scheme: light; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background:
+        linear-gradient(180deg, rgba(198, 38, 46, 0.06), transparent 34%),
+        var(--bg);
+      color: var(--fg);
+      font-family: var(--font-body);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select { font: inherit; }
+
+    button {
+      color: inherit;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      width: min(1440px, 100%);
+      min-height: 100dvh;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: 18px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 18px;
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 10px 4px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: var(--fg);
+      color: var(--surface);
+      font-family: var(--font-reading);
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0;
+      line-height: 1.1;
+    }
+
+    .brand p {
+      margin: 1px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      color: var(--muted);
+      background: rgba(255, 253, 248, 0.72);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .workspace {
+      min-height: 0;
+      min-width: 0;
+      display: grid;
+      grid-template-columns: 390px minmax(0, 1fr);
+      gap: 18px;
+      overflow: hidden;
+    }
+
+    .sidebar, .reader {
+      min-height: 0;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(255, 253, 248, 0.88);
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+
+    .side-section {
+      padding: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .side-section:last-child { border-bottom: 0; }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title h2 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .dropzone {
+      display: grid;
+      gap: 10px;
+      place-items: center;
+      padding: 22px 16px;
+      border: 1px dashed color-mix(in oklch, var(--border) 68%, var(--fg));
+      border-radius: 8px;
+      background: var(--panel);
+      text-align: center;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .dropzone.dragging {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dropzone strong {
+      font-size: 15px;
+    }
+
+    .dropzone span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .file-input {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 210px;
+      resize: vertical;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--fg);
+      padding: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    textarea:focus, input[type="range"]:focus-visible, button:focus-visible {
+      outline: 3px solid var(--accent-soft);
+      outline-offset: 2px;
+    }
+
+    .button-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 8px;
+      padding: 9px 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-weight: 650;
+      font-size: 14px;
+      transition: transform 0.08s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .btn:hover { border-color: color-mix(in oklch, var(--fg) 42%, var(--border)); }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      background: var(--fg);
+      color: var(--surface);
+      border-color: var(--fg);
+    }
+
+    .btn.icon {
+      width: 42px;
+      padding-inline: 0;
+      font-size: 18px;
+    }
+
+    .reader {
+      display: grid;
+      grid-template-rows: minmax(220px, 1fr) auto;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 220px;
+      min-width: 0;
+      display: grid;
+      place-items: center;
+      padding: 32px;
+      background:
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(198, 38, 46, 0.18) 50%, transparent calc(50% + 1px)),
+        radial-gradient(circle at 50% 42%, rgba(255, 253, 248, 0.95), rgba(235, 231, 223, 0.72) 58%, rgba(216, 209, 196, 0.54));
+    }
+
+    .focus-word {
+      max-width: 100%;
+      min-height: clamp(92px, 15vw, 176px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: clamp(54px, 10vw, 148px);
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: 0;
+      text-align: center;
+      overflow-wrap: anywhere;
+      user-select: none;
+    }
+
+    .focus-word .pivot {
+      color: var(--accent);
+    }
+
+    .empty-state {
+      display: grid;
+      gap: 14px;
+      justify-items: center;
+      text-align: center;
+      color: var(--muted);
+      font-family: var(--font-body);
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.45;
+    }
+
+    .empty-state b {
+      color: var(--fg);
+      font-size: 18px;
+      font-weight: 750;
+    }
+
+    .stage-footer {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .badge {
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 253, 248, 0.78);
+      color: var(--muted);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+
+    .controls {
+      display: grid;
+      min-width: 0;
+      gap: 16px;
+      padding: 18px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .progress-line {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: minmax(210px, auto) 1fr minmax(220px, auto);
+      gap: 16px;
+      align-items: center;
+    }
+
+    .transport {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .speed {
+      display: grid;
+      grid-template-columns: auto minmax(110px, 1fr) auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      user-select: none;
+    }
+
+    .toggle input { accent-color: var(--accent); }
+    .hidden { display: none !important; }
+    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .preset-row .btn { min-height: 32px; padding: 6px 10px; font-size: 12px; }
+    body.night {
+      --bg: #131313;
+      --surface: #1c1c1c;
+      --panel: #242424;
+      --fg: #ece8df;
+      --muted: #b2ab9c;
+      --border: #38342d;
+      --accent: #ff6f61;
+      --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    }
+    body.dyslexia {
+      --font-reading: Arial, Verdana, sans-serif;
+    }
+
+    .status {
+      min-height: 22px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .status.good { color: var(--green); }
+    .status.bad { color: var(--accent); }
+
+    .library-list {
+      display: grid;
+      gap: 8px;
+      max-height: 190px;
+      overflow: auto;
+    }
+
+    .library-item {
+      width: 100%;
+      display: grid;
+      gap: 3px;
+      text-align: left;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      padding: 10px;
+    }
+
+    .library-item:hover, .library-item.active {
+      border-color: color-mix(in oklch, var(--accent) 60%, var(--border));
+      background: color-mix(in oklch, var(--accent) 7%, var(--surface));
+    }
+
+    .library-item strong {
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .library-item span {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--fg);
+      padding: 10px;
+      outline: none;
+    }
+
+    .preview {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: color-mix(in oklch, var(--panel) 44%, var(--surface));
+    }
+
+    .preview-text {
+      min-width: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .preview-text strong {
+      color: var(--fg);
+      font-weight: 750;
+    }
+
+    .preview-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .debug-log {
+      display: grid;
+      gap: 6px;
+      max-height: 150px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      background: var(--surface);
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .upload-progress {
+      width: 100%;
+      height: 8px;
+      margin-top: 10px;
+      accent-color: var(--accent);
+    }
+
+    .bookmark-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .bookmark-pill {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--muted);
+      padding: 5px 9px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .shortcut-help {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.4);
+      display: grid;
+      place-items: center;
+      z-index: 50;
+    }
+    .modal {
+      width: min(760px, calc(100vw - 32px));
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      display: grid;
+      gap: 10px;
+    }
+    .modal textarea { min-height: 120px; }
+
+    body.fullscreen-reader .topbar,
+    body.fullscreen-reader .sidebar,
+    body.fullscreen-reader .preview,
+    body.fullscreen-reader .progress-line,
+    body.fullscreen-reader .toggle-row {
+      display: none;
+    }
+
+    body.fullscreen-reader .app {
+      width: 100vw;
+      min-height: 100vh;
+      padding: 0;
+    }
+
+    body.fullscreen-reader .workspace {
+      grid-template-columns: 1fr;
+      min-height: 100vh;
+    }
+
+    body.fullscreen-reader .reader {
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    @media (max-width: 980px) {
+      .app {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+        padding: 12px;
+      }
+      .workspace { grid-template-columns: minmax(0, 1fr); }
+      .sidebar, .reader { width: 100%; max-width: 100%; }
+      .sidebar { order: 2; }
+      .workspace { overflow: visible; }
+      .reader { order: 1; min-height: 68vh; }
+      .control-grid { grid-template-columns: minmax(0, 1fr); }
+      .preview { grid-template-columns: 1fr; }
+      .preview-actions { justify-content: flex-start; }
+      .toggle-row { justify-content: flex-start; }
+    }
+
+    @media (max-width: 620px) {
+      .app { width: 100vw; max-width: 100vw; overflow-x: hidden; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .stats { justify-content: flex-start; }
+      .reader { grid-template-rows: minmax(300px, 1fr) auto; }
+      .stage { padding: 20px; }
+      .stage-footer { right: auto; }
+      .stage-footer .badge:last-child { display: none; }
+      .focus-word { font-size: clamp(44px, 15vw, 76px); }
+      .empty-state { max-width: 28ch; padding-inline: 12px; }
+      .progress-line { grid-template-columns: minmax(0, 1fr); }
+      .control-grid { gap: 12px; }
+      .speed { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="mark" aria-hidden="true">F</div>
+        <div>
+          <h1>FocusWord Reader</h1>
+          <p>Speed reader untuk buku, PDF, EPUB, dan teks biasa.</p>
+        </div>
+      </div>
+      <div class="stats" aria-label="Ringkasan dokumen">
+        <span class="chip" id="docName">Belum ada dokumen</span>
+        <span class="chip" id="wordCount">0 kata</span>
+        <span class="chip" id="eta">0 menit</span>
+      </div>
+    </header>
+
+    <section class="workspace" aria-label="Area baca cepat">
+      <aside class="sidebar">
+        <div class="side-section">
+          <div class="section-title">
+            <h2>Sumber dokumen</h2>
+            <span class="meta">TXT PDF EPUB</span>
+          </div>
+          <label class="dropzone" id="dropzone" for="fileInput">
+            <strong>Tarik file ke sini</strong>
+            <span>atau pilih file dari komputer</span>
+            <input class="file-input" id="fileInput" type="file" multiple accept=".txt,.md,.text,.pdf,.epub,application/pdf,application/epub+zip,text/plain,text/markdown" />
+          </label>
+          <div class="button-row">
+            <button class="btn primary" id="pickFileBtn" type="button">Pilih dokumen</button>
+            <button class="btn" id="reloadAppBtn" type="button">Refresh app</button>
+          </div>
+          <div class="status" id="fileStatus" role="status"></div>
+          <progress class="upload-progress" id="uploadProgress" value="0" max="100" hidden></progress>
+        </div>
+
+        <div class="side-section">
+          <div class="section-title">
+            <h2>Debug upload</h2>
+            <button class="btn" id="runValidationBtn" type="button">Run validation</button>
+          </div>
+          <div class="button-row" style="margin-top:0;">
+            <button class="btn" id="clearDebugBtn" type="button">Clear</button>
+            <button class="btn" id="cancelParseBtn" type="button">Cancel parse</button>
+          </div>
+          <div class="debug-log" id="debugLog">Belum ada aktivitas upload.</div>
+        </div>
+
+        <div class="side-section">
+          <div class="section-title">
+            <h2>Library lokal</h2>
+            <button class="btn" id="forgetBtn" type="button">Hapus</button>
+          </div>
+          <div class="library-list" id="libraryList" aria-label="Dokumen tersimpan"></div>
+        </div>
+
+        <div class="side-section">
+          <div class="section-title">
+            <h2>Navigasi</h2>
+            <span class="meta" id="saveStatus">Autosave aktif</span>
+          </div>
+          <select class="select" id="chapterSelect" aria-label="Pilih chapter"></select>
+          <div class="button-row">
+            <button class="btn" id="sentenceBackBtn" type="button">Kalimat -1</button>
+            <button class="btn" id="replaySentenceBtn" type="button">Ulang kalimat</button>
+            <button class="btn" id="bookmarkBtn" type="button">Bookmark</button>
+          </div>
+          <div class="bookmark-list" id="bookmarkList"></div>
+        </div>
+
+        <div class="side-section">
+          <div class="section-title">
+            <h2>Paste teks</h2>
+            <button class="btn" id="sampleBtn" type="button">Contoh</button>
+          </div>
+          <textarea id="textInput" spellcheck="false" placeholder="Tempel isi buku, artikel, atau catatan di sini."></textarea>
+          <div class="button-row">
+            <button class="btn primary" id="loadTextBtn" type="button">Muat teks</button>
+            <button class="btn" id="clearBtn" type="button">Bersihkan</button>
+          </div>
+        </div>
+        <div class="side-section">
+          <div class="section-title"><h2>Help</h2></div>
+          <div class="shortcut-help">Upload PDF/EPUB/TXT atau paste teks untuk mulai.</div>
+          <div class="shortcut-help">Mulai 250-350 WPM lalu naikkan saat pemahaman stabil.</div>
+          <div class="shortcut-help">Shortcut: Space, ←/→, B, R, F, O, X.</div>
+        </div>
+      </aside>
+
+      <section class="reader" aria-label="Reader RSVP">
+        <div class="stage">
+          <div class="focus-word" id="wordDisplay" aria-live="polite">
+            <div class="empty-state">
+              <b>Masukkan dokumen untuk mulai.</b>
+              <span>Atur WPM, tekan play, lalu biarkan mata tetap di tengah.</span>
+            </div>
+          </div>
+          <div class="stage-footer">
+            <span class="badge" id="positionBadge">0 / 0</span>
+            <span class="badge" id="modeBadge">Siap</span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="preview">
+            <div class="preview-text" id="contextPreview">Belum ada konteks bacaan.</div>
+            <div class="preview-actions">
+              <button class="btn" id="jumpBookmarkBtn" type="button">Bookmark terakhir</button>
+              <button class="btn" id="pauseParagraphBtn" type="button">Akhir paragraf</button>
+              <button class="btn" id="retryOcrBtn" type="button">Retry OCR</button>
+              <button class="btn" id="fullscreenBtn" type="button">Fullscreen</button>
+            </div>
+          </div>
+
+          <div class="progress-line">
+            <span class="meta" id="startLabel">0%</span>
+            <input id="progress" type="range" min="0" max="0" value="0" aria-label="Progress baca" />
+            <span class="meta" id="endLabel">Selesai</span>
+          </div>
+
+          <div class="control-grid">
+            <div class="transport" aria-label="Kontrol playback">
+              <button class="btn icon" id="backBtn" type="button" title="Mundur 10 kata" aria-label="Mundur 10 kata">-10</button>
+              <button class="btn icon" id="playBtn" type="button" title="Play atau pause" aria-label="Play atau pause">▶</button>
+              <button class="btn icon" id="forwardBtn" type="button" title="Maju 10 kata" aria-label="Maju 10 kata">+10</button>
+              <button class="btn icon" id="restartBtn" type="button" title="Ulang dari awal" aria-label="Ulang dari awal">↺</button>
+            </div>
+
+            <div class="speed">
+              <span class="meta">WPM</span>
+              <input id="wpm" type="range" min="100" max="1000" step="25" value="450" aria-label="Kecepatan kata per menit" />
+              <strong class="chip" id="wpmValue">450</strong>
+            </div>
+
+            <div class="toggle-row">
+              <label class="toggle"><input id="smartPacing" type="checkbox" checked /> Smart pacing</label>
+              <label class="toggle"><input id="focusLetter" type="checkbox" checked /> Huruf merah</label>
+              <label class="toggle"><input id="ocrScan" type="checkbox" /> OCR scan</label>
+              <label class="toggle"><input id="gradualWpm" type="checkbox" /> WPM gradual</label>
+              <label class="toggle"><input id="intelligentPause" type="checkbox" checked /> Auto pause cerdas</label>
+              <label class="toggle"><input id="nightMode" type="checkbox" /> Night</label>
+              <label class="toggle"><input id="dyslexiaFont" type="checkbox" /> Font fokus</label>
+            </div>
+            <div class="speed gradual-only">
+              <span class="meta">Gradual start</span>
+              <input id="gradualStartWpm" type="range" min="100" max="900" step="25" value="250" aria-label="WPM awal gradual" />
+              <strong class="chip" id="gradualStartWpmValue">250</strong>
+            </div>
+            <div class="speed gradual-only">
+              <span class="meta">Gradual target</span>
+              <input id="gradualTargetWpm" type="range" min="100" max="1000" step="25" value="450" aria-label="WPM target gradual" />
+              <strong class="chip" id="gradualTargetWpmValue">450</strong>
+            </div>
+            <div class="speed gradual-only">
+              <span class="meta">Durasi naik (menit)</span>
+              <input id="gradualMinutes" type="range" min="1" max="60" step="1" value="10" aria-label="Durasi kenaikan WPM gradual" />
+              <strong class="chip" id="gradualMinutesValue">10</strong>
+            </div>
+            <div class="speed">
+              <span class="meta">Goal</span>
+              <select class="select" id="goalType" aria-label="Tipe goal">
+                <option value="off">Off</option>
+                <option value="minutes">Menit</option>
+                <option value="words">Kata</option>
+              </select>
+              <input id="goalValue" type="number" min="1" max="100000" value="20" aria-label="Nilai goal" />
+            </div>
+            <div class="preset-row">
+              <button class="btn" id="presetBeginner" type="button">Beginner 250</button>
+              <button class="btn" id="presetFocus" type="button">Focus 400</button>
+              <button class="btn" id="presetSprint" type="button">Sprint 650</button>
+              <button class="btn" id="addNoteBtn" type="button">Catatan bookmark</button>
+            </div>
+          </div>
+          <div class="shortcut-help" id="ocrStatus">OCR status: idle</div>
+          <div class="shortcut-help" id="sessionStats">Sesi belum mulai</div>
+          <div class="shortcut-help" id="goalStats">Goal off</div>
+          <div class="shortcut-help">Space play/pause · ←/→ lompat 10 kata · B bookmark · R ulang kalimat · F fullscreen · O toggle OCR · X cancel parse</div>
+        </div>
+      </section>
+    </section>
+    <div class="modal-backdrop hidden" id="comprehensionModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="compTitle">
+        <strong id="compTitle">Comprehension check</strong>
+        <div class="shortcut-help" id="compContext"></div>
+        <textarea id="compAnswer" placeholder="Tulis ringkasan 1 kalimat..."></textarea>
+        <div class="button-row" style="margin-top:0;">
+          <button class="btn primary" id="compSubmitBtn" type="button">Kirim</button>
+          <button class="btn" id="compSkipBtn" type="button">Skip</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import * as pdfjsLib from "pdfjs-dist";
+    import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+    import JSZip from "jszip";
+    import { recognizeScannedPdf } from "./src/parsers/ocr.js";
+    import { createSessionStats, formatSessionStats, markSessionStart, recordIndex, resetSession } from "./src/reader/session.js";
+    import { readLibrary, writeLibrary } from "./src/storage/library.js";
+    import { cleanExtractedText, tokenize, buildWordData, detectChapters, normalizeChapters, makeParseReport } from "./src/parsers/text.js";
+
+    const STORAGE_KEY = "focusword-reader-v2";
+    const DB_NAME = "focusword-reader-db";
+    const DB_VERSION = 1;
+    const MAX_FILE_MB = 80;
+    const PARSE_TIMEOUT_MS = 1000 * 60 * 4;
+    const PARSE_TIMEOUT_MAX_MS = 1000 * 60 * 20;
+
+    const state = {
+      docs: [],
+      activeId: null,
+      words: [],
+      paragraphBreaks: [],
+      chapters: [],
+      bookmarks: [],
+      bookmarkNotes: {},
+      index: 0,
+      playing: false,
+      timer: null,
+      sourceName: "",
+      pauseAtParagraph: false,
+      session: createSessionStats(),
+      parseAbort: false,
+      parseActive: false,
+      lastPdfFile: null,
+      lastParseType: "",
+      parseReports: [],
+      pdfReady: null,
+      zipReady: null,
+      playElapsedMs: 0,
+      playSegmentStartedAt: null,
+      goalStartWord: 0,
+      weeklyStats: { totalWords: 0, totalMinutes: 0, sessions: 0, weekKey: "" },
+      compCheckNextWord: 180,
+      compPendingContext: ""
+    };
+
+    const els = {
+      fileInput: document.getElementById("fileInput"),
+      pickFileBtn: document.getElementById("pickFileBtn"),
+      reloadAppBtn: document.getElementById("reloadAppBtn"),
+      clearDebugBtn: document.getElementById("clearDebugBtn"),
+      runValidationBtn: document.getElementById("runValidationBtn"),
+      cancelParseBtn: document.getElementById("cancelParseBtn"),
+      dropzone: document.getElementById("dropzone"),
+      textInput: document.getElementById("textInput"),
+      loadTextBtn: document.getElementById("loadTextBtn"),
+      sampleBtn: document.getElementById("sampleBtn"),
+      clearBtn: document.getElementById("clearBtn"),
+      forgetBtn: document.getElementById("forgetBtn"),
+      fileStatus: document.getElementById("fileStatus"),
+      uploadProgress: document.getElementById("uploadProgress"),
+      debugLog: document.getElementById("debugLog"),
+      saveStatus: document.getElementById("saveStatus"),
+      libraryList: document.getElementById("libraryList"),
+      chapterSelect: document.getElementById("chapterSelect"),
+      sentenceBackBtn: document.getElementById("sentenceBackBtn"),
+      replaySentenceBtn: document.getElementById("replaySentenceBtn"),
+      bookmarkBtn: document.getElementById("bookmarkBtn"),
+      bookmarkList: document.getElementById("bookmarkList"),
+      jumpBookmarkBtn: document.getElementById("jumpBookmarkBtn"),
+      pauseParagraphBtn: document.getElementById("pauseParagraphBtn"),
+      retryOcrBtn: document.getElementById("retryOcrBtn"),
+      fullscreenBtn: document.getElementById("fullscreenBtn"),
+      contextPreview: document.getElementById("contextPreview"),
+      wordDisplay: document.getElementById("wordDisplay"),
+      docName: document.getElementById("docName"),
+      wordCount: document.getElementById("wordCount"),
+      eta: document.getElementById("eta"),
+      progress: document.getElementById("progress"),
+      startLabel: document.getElementById("startLabel"),
+      positionBadge: document.getElementById("positionBadge"),
+      modeBadge: document.getElementById("modeBadge"),
+      playBtn: document.getElementById("playBtn"),
+      backBtn: document.getElementById("backBtn"),
+      forwardBtn: document.getElementById("forwardBtn"),
+      restartBtn: document.getElementById("restartBtn"),
+      wpm: document.getElementById("wpm"),
+      wpmValue: document.getElementById("wpmValue"),
+      gradualWpm: document.getElementById("gradualWpm"),
+      gradualStartWpm: document.getElementById("gradualStartWpm"),
+      gradualStartWpmValue: document.getElementById("gradualStartWpmValue"),
+      gradualTargetWpm: document.getElementById("gradualTargetWpm"),
+      gradualTargetWpmValue: document.getElementById("gradualTargetWpmValue"),
+      gradualMinutes: document.getElementById("gradualMinutes"),
+      gradualMinutesValue: document.getElementById("gradualMinutesValue"),
+      intelligentPause: document.getElementById("intelligentPause"),
+      nightMode: document.getElementById("nightMode"),
+      dyslexiaFont: document.getElementById("dyslexiaFont"),
+      goalType: document.getElementById("goalType"),
+      goalValue: document.getElementById("goalValue"),
+      presetBeginner: document.getElementById("presetBeginner"),
+      presetFocus: document.getElementById("presetFocus"),
+      presetSprint: document.getElementById("presetSprint"),
+      addNoteBtn: document.getElementById("addNoteBtn"),
+      goalStats: document.getElementById("goalStats"),
+      comprehensionModal: document.getElementById("comprehensionModal"),
+      compContext: document.getElementById("compContext"),
+      compAnswer: document.getElementById("compAnswer"),
+      compSubmitBtn: document.getElementById("compSubmitBtn"),
+      compSkipBtn: document.getElementById("compSkipBtn"),
+      ocrStatus: document.getElementById("ocrStatus"),
+      sessionStats: document.getElementById("sessionStats"),
+      smartPacing: document.getElementById("smartPacing"),
+      focusLetter: document.getElementById("focusLetter"),
+      ocrScan: document.getElementById("ocrScan")
+    };
+
+    const sampleText = `Membaca cepat bukan soal memaksa otak menelan semua kata secepat mungkin.
+
+Yang paling membantu adalah mengurangi gerakan mata, menjaga ritme, dan memberi jeda kecil saat kalimat selesai. Mode satu kata seperti ini membuat perhatian tetap berada di satu titik.
+
+Latihan
+
+Mulai dari kecepatan yang nyaman. Naikkan sedikit demi sedikit, lalu mundur satu kalimat saat pemahaman mulai turun.`;
+
+    function getWeekKey() {
+      const d = new Date();
+      const onejan = new Date(d.getFullYear(), 0, 1);
+      const week = Math.ceil((((d - onejan) / 86400000) + onejan.getDay() + 1) / 7);
+      return `${d.getFullYear()}-W${week}`;
+    }
+
+    function loadWeeklyStats() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem("focusword-weekly-stats") || "{}");
+        const weekKey = getWeekKey();
+        state.weeklyStats = parsed.weekKey === weekKey
+          ? { totalWords: 0, totalMinutes: 0, sessions: 0, weekKey, ...parsed }
+          : { totalWords: 0, totalMinutes: 0, sessions: 0, weekKey };
+      } catch {
+        state.weeklyStats = { totalWords: 0, totalMinutes: 0, sessions: 0, weekKey: getWeekKey() };
+      }
+    }
+
+    function saveWeeklyStats() {
+      localStorage.setItem("focusword-weekly-stats", JSON.stringify(state.weeklyStats));
+    }
+
+    async function readStore() {
+      try {
+        const { docs, activeId, migratedCount } = await readLibrary({
+          dbName: DB_NAME,
+          dbVersion: DB_VERSION,
+          localStorageKey: STORAGE_KEY
+        });
+        state.docs = docs.map(hydrateDoc).sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+        state.activeId = activeId || state.docs[0]?.id || null;
+        if (migratedCount) logDebug(`Migrasi library lama ke IndexedDB: ${migratedCount} dokumen`);
+      } catch {
+        state.docs = [];
+        state.activeId = null;
+        setStatus("Library IndexedDB belum bisa dibaca. Coba refresh app.", "bad");
+      }
+    }
+
+    async function writeStore() {
+      try {
+        await writeLibrary({
+          dbName: DB_NAME,
+          dbVersion: DB_VERSION,
+          docs: state.docs.slice(0, 24).map(slimDoc),
+          activeId: state.activeId
+        });
+        els.saveStatus.textContent = "Tersimpan";
+      } catch {
+        els.saveStatus.textContent = "Storage gagal";
+        setStatus("IndexedDB tidak bisa menyimpan library. Coba refresh app.", "bad");
+      }
+    }
+
+    function slimDoc(doc) {
+      return {
+        id: doc.id,
+        name: doc.name,
+        text: doc.text,
+        chapters: doc.chapters,
+        bookmarks: doc.bookmarks,
+        index: doc.index,
+        wpm: doc.wpm,
+        smartPacing: doc.smartPacing,
+        intelligentPause: doc.intelligentPause !== false,
+        gradualWpm: !!doc.gradualWpm,
+        gradualStartWpm: doc.gradualStartWpm || 250,
+        gradualTargetWpm: doc.gradualTargetWpm || doc.wpm || 450,
+        gradualMinutes: doc.gradualMinutes || 10,
+        goalType: doc.goalType || "off",
+        goalValue: doc.goalValue || 20,
+        bookmarkNotes: doc.bookmarkNotes || {},
+        nightMode: !!doc.nightMode,
+        dyslexiaFont: !!doc.dyslexiaFont,
+        focusLetter: doc.focusLetter,
+        ocrScan: doc.ocrScan,
+        createdAt: doc.createdAt,
+        lastOpened: doc.lastOpened,
+        wordCount: doc.words?.length || doc.wordCount || 0
+      };
+    }
+
+    function hydrateDoc(doc) {
+      const { words, paragraphBreaks } = buildWordData(doc.text || "");
+      return {
+        ...doc,
+        words,
+        paragraphBreaks,
+        chapters: normalizeChapters(doc.chapters || detectChapters(doc.text || "")),
+        bookmarks: doc.bookmarks || [],
+        bookmarkNotes: doc.bookmarkNotes || {},
+        wordCount: words.length
+      };
+    }
+
+    function persistActive() {
+      const doc = getActiveDoc();
+      if (!doc) return;
+      doc.index = state.index;
+      doc.wpm = Number(els.wpm.value);
+      doc.smartPacing = els.smartPacing.checked;
+      doc.intelligentPause = els.intelligentPause.checked;
+      doc.gradualWpm = els.gradualWpm.checked;
+      doc.gradualStartWpm = Number(els.gradualStartWpm.value);
+      doc.gradualTargetWpm = Number(els.gradualTargetWpm.value);
+      doc.gradualMinutes = Number(els.gradualMinutes.value);
+      doc.goalType = els.goalType.value;
+      doc.goalValue = Number(els.goalValue.value) || 20;
+      doc.nightMode = els.nightMode.checked;
+      doc.dyslexiaFont = els.dyslexiaFont.checked;
+      doc.focusLetter = els.focusLetter.checked;
+      doc.ocrScan = els.ocrScan.checked;
+      doc.bookmarks = state.bookmarks;
+      doc.bookmarkNotes = state.bookmarkNotes || {};
+      doc.lastOpened = Date.now();
+      writeStore();
+      renderLibrary();
+    }
+
+    function getActiveDoc() {
+      return state.docs.find((doc) => doc.id === state.activeId) || null;
+    }
+
+    function makeDoc(text, name, providedChapters = []) {
+      const cleaned = cleanExtractedText(text);
+      const { words, paragraphBreaks } = buildWordData(cleaned);
+      const chapters = detectChapters(cleaned, providedChapters);
+      return {
+        id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        name: name || "Teks ditempel",
+        text: cleaned,
+        words,
+        wordCount: words.length,
+        paragraphBreaks,
+        chapters,
+        bookmarks: [],
+        bookmarkNotes: {},
+        index: 0,
+        wpm: Number(els.wpm.value),
+        smartPacing: els.smartPacing.checked,
+        intelligentPause: els.intelligentPause.checked,
+        gradualWpm: els.gradualWpm.checked,
+        gradualStartWpm: Number(els.gradualStartWpm.value),
+        gradualTargetWpm: Number(els.gradualTargetWpm.value),
+        gradualMinutes: Number(els.gradualMinutes.value),
+        goalType: els.goalType.value,
+        goalValue: Number(els.goalValue.value) || 20,
+        nightMode: els.nightMode.checked,
+        dyslexiaFont: els.dyslexiaFont.checked,
+        focusLetter: els.focusLetter.checked,
+        ocrScan: els.ocrScan.checked,
+        createdAt: Date.now(),
+        lastOpened: Date.now()
+      };
+    }
+
+    function loadDocument(text, name, providedChapters = [], save = true) {
+      const doc = makeDoc(text, name, providedChapters);
+      pause();
+      if (save && doc.words.length) {
+        state.docs = [doc, ...state.docs.filter((item) => item.name !== doc.name)].slice(0, 12);
+        state.activeId = doc.id;
+      }
+      applyDoc(doc);
+      setStatus(doc.words.length ? `Berhasil memuat ${doc.words.length.toLocaleString("id-ID")} kata.` : "Tidak ada kata yang bisa dibaca.", doc.words.length ? "good" : "bad");
+      writeStore();
+      render();
+    }
+
+    function applyDoc(doc) {
+      state.activeId = doc.id;
+      state.words = doc.words || [];
+      state.paragraphBreaks = doc.paragraphBreaks || [];
+      state.chapters = normalizeChapters(doc.chapters || []);
+      state.bookmarks = doc.bookmarks || [];
+      state.bookmarkNotes = doc.bookmarkNotes || {};
+      state.index = Math.min(doc.index || 0, Math.max(state.words.length - 1, 0));
+      state.sourceName = doc.name || "Dokumen";
+      els.wpm.value = doc.wpm || 450;
+      els.smartPacing.checked = doc.smartPacing !== false;
+      els.intelligentPause.checked = doc.intelligentPause !== false;
+      els.gradualWpm.checked = !!doc.gradualWpm;
+      els.gradualStartWpm.value = String(doc.gradualStartWpm || 250);
+      els.gradualTargetWpm.value = String(doc.gradualTargetWpm || doc.wpm || 450);
+      els.gradualMinutes.value = String(doc.gradualMinutes || 10);
+      els.goalType.value = doc.goalType || "off";
+      els.goalValue.value = String(doc.goalValue || 20);
+      els.nightMode.checked = !!doc.nightMode;
+      els.dyslexiaFont.checked = !!doc.dyslexiaFont;
+      els.focusLetter.checked = doc.focusLetter !== false;
+      els.ocrScan.checked = !!doc.ocrScan;
+      state.playElapsedMs = 0;
+      state.playSegmentStartedAt = null;
+      els.ocrStatus.textContent = els.ocrScan.checked ? "OCR status: ready (on)" : "OCR status: off";
+      els.progress.max = Math.max(state.words.length - 1, 0);
+      els.progress.value = state.index;
+      renderChapters();
+      renderLibrary();
+    }
+
+    function render() {
+      const total = state.words.length;
+      const current = total ? state.words[state.index] : "";
+      els.docName.textContent = state.sourceName || "Belum ada dokumen";
+      els.wordCount.textContent = `${total.toLocaleString("id-ID")} kata`;
+      els.eta.textContent = estimateTime(Math.max(total - state.index, 0));
+      els.positionBadge.textContent = `${total ? state.index + 1 : 0} / ${total}`;
+      els.modeBadge.textContent = state.playing ? "Membaca" : state.pauseAtParagraph ? "Pause paragraf" : "Siap";
+      els.progress.max = Math.max(total - 1, 0);
+      els.progress.value = state.index;
+      els.startLabel.textContent = total ? `${Math.round((state.index / total) * 100)}%` : "0%";
+      const activeWpm = getActiveWpm();
+      els.wpmValue.textContent = String(activeWpm);
+      els.gradualStartWpmValue.textContent = els.gradualStartWpm.value;
+      els.gradualTargetWpmValue.textContent = els.gradualTargetWpm.value;
+      els.gradualMinutesValue.textContent = els.gradualMinutes.value;
+      els.sessionStats.textContent = `${formatSessionStats(state.session)} | Mingguan: ${state.weeklyStats.totalWords.toLocaleString("id-ID")} kata, ${state.weeklyStats.totalMinutes} menit, ${state.weeklyStats.sessions} sesi`;
+      els.playBtn.textContent = state.playing ? "Pause" : "Play";
+      els.pauseParagraphBtn.textContent = state.pauseAtParagraph ? "Batal pause" : "Akhir paragraf";
+      updateChapterSelection();
+      renderContext();
+      renderBookmarks();
+      renderGoalStats();
+      updateGradualVisibility();
+      applyTheme();
+
+      if (!total) {
+        els.wordDisplay.innerHTML = `<div class="empty-state"><b>Masukkan dokumen untuk mulai.</b><span>Atur WPM, tekan play, lalu biarkan mata tetap di tengah.</span></div>`;
+        return;
+      }
+
+      els.wordDisplay.innerHTML = renderFocusWord(current);
+    }
+
+    function logDebug(message) {
+      const stamp = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const current = els.debugLog.textContent === "Belum ada aktivitas upload." ? "" : els.debugLog.innerHTML;
+      els.debugLog.innerHTML = `<div>[${stamp}] ${escapeHtml(message)}</div>${current}`;
+    }
+
+    function renderLibrary() {
+      const sorted = [...state.docs].sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+      if (!sorted.length) {
+        els.libraryList.innerHTML = `<div class="meta">Belum ada dokumen tersimpan.</div>`;
+        return;
+      }
+      els.libraryList.innerHTML = sorted.map((doc) => {
+        const total = doc.words?.length || 0;
+        const percent = total ? Math.round(((doc.index || 0) / total) * 100) : 0;
+        const active = doc.id === state.activeId ? " active" : "";
+        return `<button class="library-item${active}" type="button" data-doc-id="${escapeHtml(doc.id)}"><strong>${escapeHtml(doc.name)}</strong><span>${percent}% / ${total.toLocaleString("id-ID")} kata</span></button>`;
+      }).join("");
+    }
+
+    function renderChapters() {
+      els.chapterSelect.innerHTML = state.chapters
+        .map((chapter, index) => {
+          const nextStart = state.chapters[index + 1]?.start ?? state.words.length;
+          const readInChapter = Math.max(0, Math.min(state.index - chapter.start, nextStart - chapter.start));
+          const percent = nextStart > chapter.start ? Math.round((readInChapter / (nextStart - chapter.start)) * 100) : 0;
+          return `<option value="${index}">${escapeHtml(chapter.title)} (${percent}%)</option>`;
+        })
+        .join("");
+    }
+
+    function renderBookmarks() {
+      if (!state.bookmarks.length) {
+        els.bookmarkList.innerHTML = `<span class="meta">Belum ada bookmark.</span>`;
+        return;
+      }
+      els.bookmarkList.innerHTML = state.bookmarks
+        .map((index) => {
+          const note = state.bookmarkNotes?.[index] || "";
+          return `<button class="bookmark-pill" type="button" data-bookmark-index="${index}" title="${escapeHtml(note)}">${Math.round(((index + 1) / state.words.length) * 100)}% · ${index + 1}${note ? " · note" : ""}</button>`;
+        })
+        .join("");
+    }
+
+    function updateGradualVisibility() {
+      const show = els.gradualWpm.checked;
+      document.querySelectorAll(".gradual-only").forEach((item) => item.classList.toggle("hidden", !show));
+    }
+
+    function renderGoalStats() {
+      const type = els.goalType.value;
+      if (type === "off") {
+        els.goalStats.textContent = "Goal off";
+        return;
+      }
+      const target = Number(els.goalValue.value) || 1;
+      if (type === "words") {
+        const done = Math.max(0, state.index - state.goalStartWord);
+        els.goalStats.textContent = `Goal kata: ${done.toLocaleString("id-ID")} / ${target.toLocaleString("id-ID")}`;
+      } else {
+        const doneMin = Math.floor(getActiveReadingElapsedMs() / 60000);
+        els.goalStats.textContent = `Goal menit: ${doneMin} / ${target}`;
+      }
+    }
+
+    function applyTheme() {
+      document.body.classList.toggle("night", els.nightMode.checked);
+      document.body.classList.toggle("dyslexia", els.dyslexiaFont.checked);
+    }
+
+    function updateChapterSelection() {
+      let selected = 0;
+      for (let i = 0; i < state.chapters.length; i += 1) {
+        if (state.index >= state.chapters[i].start) selected = i;
+      }
+      els.chapterSelect.value = String(selected);
+    }
+
+    function renderContext() {
+      if (!state.words.length) {
+        els.contextPreview.textContent = "Belum ada konteks bacaan.";
+        return;
+      }
+      const start = findSentenceStart(state.index);
+      const end = findSentenceEnd(state.index);
+      const before = state.words.slice(Math.max(0, start - 8), start).join(" ");
+      const current = state.words.slice(start, end + 1).join(" ");
+      const after = state.words.slice(end + 1, Math.min(state.words.length, end + 9)).join(" ");
+      els.contextPreview.innerHTML = `${escapeHtml(before)} <strong>${escapeHtml(current)}</strong> ${escapeHtml(after)}`.trim();
+    }
+
+    function renderFocusWord(word) {
+      if (!els.focusLetter.checked) return escapeHtml(word);
+      const pivot = getPivotIndex(word);
+      return Array.from(word).map((char, index) => index === pivot ? `<span class="pivot">${escapeHtml(char)}</span>` : escapeHtml(char)).join("");
+    }
+
+    function getPivotIndex(word) {
+      const cleanLength = Array.from(word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).length;
+      if (cleanLength <= 1) return 0;
+      if (cleanLength <= 5) return 1;
+      if (cleanLength <= 9) return 2;
+      if (cleanLength <= 13) return 3;
+      return 4;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      })[char]);
+    }
+
+    function estimateTime(wordTotal) {
+      const wpm = Math.max(100, getActiveWpm());
+      if (!wordTotal) return "0 menit";
+      const minutes = Math.max(1, Math.ceil(wordTotal / wpm));
+      return `${minutes.toLocaleString("id-ID")} menit`;
+    }
+
+    function getActiveReadingElapsedMs() {
+      return state.playElapsedMs + (state.playing && state.playSegmentStartedAt ? (Date.now() - state.playSegmentStartedAt) : 0);
+    }
+
+    function getActiveWpm() {
+      if (!els.gradualWpm.checked) return Number(els.wpm.value);
+      const start = Number(els.gradualStartWpm.value);
+      const target = Number(els.gradualTargetWpm.value);
+      const durationMs = Math.max(1, Number(els.gradualMinutes.value)) * 60 * 1000;
+      const progress = Math.max(0, Math.min(1, getActiveReadingElapsedMs() / durationMs));
+      return Math.round(start + ((target - start) * progress));
+    }
+
+    function getDelay(word) {
+      const base = 60000 / getActiveWpm();
+      if (!els.smartPacing.checked) return base;
+      let multiplier = 1;
+      if (word.length > 9) multiplier += 0.18;
+      if (word.length > 14) multiplier += 0.18;
+      if (/[,:;]$/.test(word)) multiplier += 0.42;
+      if (/[.!?]$/.test(word)) multiplier += 0.85;
+      if (/^\d+([.,:/-]\d+)*$/.test(word)) multiplier += 0.45;
+      return base * multiplier;
+    }
+
+    function play() {
+      if (!state.words.length) {
+        setStatus("Muat teks atau file dulu, lalu tekan play.", "bad");
+        return;
+      }
+      if (state.index >= state.words.length - 1) state.index = 0;
+      markSessionStart(state.session, state.index);
+      state.playing = true;
+      state.playSegmentStartedAt = Date.now();
+      state.goalStartWord = state.index;
+      scheduleNext();
+      render();
+    }
+
+    function pause() {
+      state.playing = false;
+      clearTimeout(state.timer);
+      state.timer = null;
+      if (state.playSegmentStartedAt) {
+        state.playElapsedMs += Date.now() - state.playSegmentStartedAt;
+        state.playSegmentStartedAt = null;
+      }
+      const wordsRead = Math.max(0, state.index - state.goalStartWord);
+      const mins = Math.floor(state.playElapsedMs / 60000);
+      if (wordsRead > 0 || mins > 0) {
+        state.weeklyStats.totalWords += wordsRead;
+        state.weeklyStats.totalMinutes += mins;
+        state.weeklyStats.sessions += 1;
+        saveWeeklyStats();
+      }
+      render();
+    }
+
+    function scheduleNext() {
+      clearTimeout(state.timer);
+      if (!state.playing) return;
+      const word = state.words[state.index] || "";
+      state.timer = setTimeout(() => {
+        if (state.index >= state.words.length - 1) {
+          pause();
+          state.index = state.words.length - 1;
+          persistActive();
+          setStatus("Selesai dibaca.", "good");
+          render();
+          return;
+        }
+        state.index += 1;
+        recordIndex(state.session, state.index);
+        maybeRunComprehensionCheck();
+        maybeHandleGoalReached();
+        maybeIntelligentPause();
+        if (state.index % 8 === 0) persistActive();
+        if (state.pauseAtParagraph && state.paragraphBreaks.includes(state.index)) {
+          state.pauseAtParagraph = false;
+          pause();
+          persistActive();
+          return;
+        }
+        render();
+        scheduleNext();
+      }, getDelay(word));
+    }
+
+    function seek(delta) {
+      if (!state.words.length) return;
+      state.index = Math.min(Math.max(state.index + delta, 0), state.words.length - 1);
+      resetSession(state.session, state.index);
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    }
+
+    function maybeHandleGoalReached() {
+      const type = els.goalType.value;
+      if (type === "off") return;
+      const value = Number(els.goalValue.value) || 1;
+      if (type === "words") {
+        const done = Math.max(0, state.index - state.goalStartWord);
+        if (done >= value) {
+          pause();
+          setStatus("Goal kata tercapai.", "good");
+        }
+      } else {
+        const doneMin = Math.floor(getActiveReadingElapsedMs() / 60000);
+        if (doneMin >= value) {
+          pause();
+          setStatus("Goal menit tercapai.", "good");
+        }
+      }
+    }
+
+    function maybeIntelligentPause() {
+      if (!els.intelligentPause.checked) return;
+      if (!/[.!?]$/.test(state.words[state.index] || "")) return;
+      const start = findSentenceStart(state.index);
+      const sentenceLen = Math.max(1, state.index - start + 1);
+      if (sentenceLen >= 28) {
+        pause();
+        setStatus("Auto pause: kalimat panjang.", "good");
+      }
+    }
+
+    function maybeRunComprehensionCheck() {
+      if (state.index < state.compCheckNextWord) return;
+      pause();
+      const context = state.words.slice(Math.max(0, state.index - 18), state.index + 1).join(" ");
+      state.compPendingContext = context;
+      openComprehensionModal(context);
+      state.compCheckNextWord = state.index + 180;
+    }
+
+    function openComprehensionModal(context) {
+      els.compContext.textContent = context;
+      els.compAnswer.value = "";
+      els.comprehensionModal.classList.remove("hidden");
+      els.compAnswer.focus();
+    }
+
+    function closeComprehensionModal() {
+      els.comprehensionModal.classList.add("hidden");
+    }
+
+    function findSentenceStart(index) {
+      for (let i = Math.max(0, index - 1); i > 0; i -= 1) {
+        if (/[.!?]$/.test(state.words[i])) return i + 1;
+      }
+      return 0;
+    }
+
+    function findSentenceEnd(index) {
+      for (let i = index; i < state.words.length; i += 1) {
+        if (/[.!?]$/.test(state.words[i])) return i;
+      }
+      return Math.max(0, state.words.length - 1);
+    }
+
+    function seekPreviousSentence() {
+      const currentStart = findSentenceStart(state.index);
+      state.index = findSentenceStart(Math.max(0, currentStart - 1));
+      resetSession(state.session, state.index);
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    }
+
+    function replaySentence() {
+      state.index = findSentenceStart(state.index);
+      resetSession(state.session, state.index);
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    }
+
+    function addBookmark() {
+      if (!state.words.length) return;
+      state.bookmarks = [state.index, ...state.bookmarks.filter((item) => item !== state.index)].slice(0, 12);
+      persistActive();
+      setStatus(`Bookmark di kata ${state.index + 1}.`, "good");
+    }
+
+    function jumpLastBookmark() {
+      if (!state.bookmarks.length) {
+        setStatus("Belum ada bookmark.", "bad");
+        return;
+      }
+      state.index = Math.min(state.bookmarks[0], state.words.length - 1);
+      resetSession(state.session, state.index);
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    }
+
+    function setStatus(message, type = "") {
+      els.fileStatus.textContent = message;
+      els.fileStatus.className = `status ${type}`;
+    }
+
+    function setUploadProgress(value, label = "") {
+      if (value == null) {
+        els.uploadProgress.hidden = true;
+        els.uploadProgress.value = 0;
+        return;
+      }
+      els.uploadProgress.hidden = false;
+      els.uploadProgress.value = Math.max(0, Math.min(100, value));
+      if (label) setStatus(label);
+    }
+
+    function assertNotAborted() {
+      if (state.parseAbort) throw new Error("Parsing dibatalkan user.");
+    }
+
+    async function withTimeout(promise, ms, label) {
+      let timer;
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timeout (${Math.round(ms / 1000)}s).`)), ms);
+      });
+      try {
+        return await Promise.race([promise, timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function getAdaptiveParseTimeoutMs(file) {
+      const sizeMb = Math.max(1, Math.ceil((file?.size || 0) / 1024 / 1024));
+      const adaptive = PARSE_TIMEOUT_MS + (sizeMb * 3500);
+      return Math.min(PARSE_TIMEOUT_MAX_MS, Math.max(PARSE_TIMEOUT_MS, adaptive));
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      if (file.size > MAX_FILE_MB * 1024 * 1024) {
+        setStatus(`File terlalu besar (${Math.round(file.size / 1024 / 1024)} MB). Batas saat ini ${MAX_FILE_MB} MB.`, "bad");
+        logDebug(`Skip: ${file.name} melebihi batas ${MAX_FILE_MB} MB`);
+        return;
+      }
+      pause();
+      state.parseActive = true;
+      state.parseAbort = false;
+      setStatus(`Membaca ${file.name}...`);
+      setUploadProgress(3);
+      logDebug(`Mulai: ${file.name} (${file.type || "unknown"}, ${Math.round(file.size / 1024).toLocaleString("id-ID")} KB)`);
+      const started = performance.now();
+      try {
+        const extension = file.name.split(".").pop().toLowerCase();
+        const isPdf = extension === "pdf" || file.type === "application/pdf";
+        const isEpub = extension === "epub" || file.type === "application/epub+zip";
+        const isTextLike = ["txt", "md", "text"].includes(extension)
+          || file.type.startsWith("text/")
+          || file.type === "";
+        if (!isPdf && !isEpub && !isTextLike) {
+          throw new Error(`Format ${extension || file.type || "unknown"} belum didukung. Pakai PDF, EPUB, TXT, atau MD.`);
+        }
+        let result;
+        let parseType = "text";
+        let usedOcr = false;
+        if (isPdf) {
+          parseType = "pdf";
+          logDebug("Parser: PDF lokal");
+          const pdfTimeoutMs = getAdaptiveParseTimeoutMs(file);
+          logDebug(`Timeout PDF adaptif: ${Math.round(pdfTimeoutMs / 1000)}s`);
+          try {
+            result = await withTimeout(readPdf(file), pdfTimeoutMs, "PDF parse");
+            usedOcr = !!result.usedOcr;
+          } catch (pdfError) {
+            const message = String(pdfError?.message || pdfError || "");
+            if (/Maximum call stack size exceeded/i.test(message)) {
+              logDebug("Stack overflow terdeteksi di jalur PDF. Paksa fallback OCR...");
+              const pdfjs = await ensurePdf();
+              result = await withTimeout(runPdfOcr(file, pdfjs), pdfTimeoutMs, "PDF OCR fallback");
+              usedOcr = true;
+            } else {
+              throw pdfError;
+            }
+          }
+          state.lastPdfFile = file;
+          state.lastParseType = "pdf";
+        } else if (isEpub) {
+          parseType = "epub";
+          logDebug("Parser: EPUB lokal");
+          result = await withTimeout(readEpub(file), PARSE_TIMEOUT_MS, "EPUB parse");
+          state.lastParseType = "epub";
+        } else {
+          logDebug("Parser: teks biasa");
+          setUploadProgress(50, "Membaca teks biasa...");
+          result = await withTimeout(Promise.resolve({ text: await file.text(), chapters: [] }), PARSE_TIMEOUT_MS, "Text parse");
+          state.lastParseType = "text";
+        }
+        assertNotAborted();
+        loadDocument(result.text, file.name, result.chapters);
+        setUploadProgress(100, `Selesai memuat ${file.name}`);
+        logDebug(`Sukses: ${tokenize(result.text).length.toLocaleString("id-ID")} kata, ${result.chapters.length || 1} chapter`);
+        const report = makeParseReport({
+          name: file.name,
+          type: parseType,
+          bytes: file.size,
+          words: tokenize(result.text).length,
+          chapters: result.chapters.length || 1,
+          durationMs: performance.now() - started,
+          usedOcr
+        });
+        state.parseReports = [report, ...state.parseReports].slice(0, 20);
+        logDebug(`Report: ${report}`);
+        setTimeout(() => setUploadProgress(null), 900);
+      } catch (error) {
+        setUploadProgress(null);
+        logDebug(`Gagal: ${error.message || error}`);
+        if (error?.stack) logDebug(`Stack: ${String(error.stack).slice(0, 500)}`);
+        setStatus(error.message || `File belum bisa dibaca. Format terdeteksi: ${file.type || extension}`, "bad");
+      } finally {
+        state.parseActive = false;
+        state.parseAbort = false;
+      }
+    }
+
+    async function handleFiles(files) {
+      const list = Array.from(files || []);
+      logDebug(`Antrian upload: ${list.length} file`);
+      for (let i = 0; i < list.length; i += 1) {
+        assertNotAborted();
+        logDebug(`File ${i + 1}/${list.length}`);
+        setUploadProgress(Math.round((i / Math.max(list.length, 1)) * 100), `Memproses file ${i + 1} dari ${list.length}...`);
+        const file = list[i];
+        await handleFile(file);
+      }
+    }
+
+    async function ensurePdf() {
+      if (!state.pdfReady) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+        state.pdfReady = Promise.resolve(pdfjsLib);
+      }
+      return state.pdfReady;
+    }
+
+    async function readPdf(file) {
+      const pdfjs = await ensurePdf();
+      assertNotAborted();
+      try {
+        setUploadProgress(8, "Membaca struktur PDF...");
+        const pdf = await pdfjs.getDocument({
+          data: await file.arrayBuffer(),
+          disableFontFace: true,
+          isEvalSupported: false,
+          stopAtErrors: true
+        }).promise;
+        const pages = [];
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+          assertNotAborted();
+          setStatus(`Mengekstrak PDF halaman ${pageNumber} dari ${pdf.numPages}...`);
+          setUploadProgress(8 + Math.round((pageNumber / pdf.numPages) * 82));
+          const page = await pdf.getPage(pageNumber);
+          const content = await page.getTextContent();
+          const lines = new Map();
+          for (const item of content.items) {
+            const y = Math.round(item.transform[5]);
+            lines.set(y, `${lines.get(y) || ""} ${item.str}`);
+          }
+          pages.push([...lines.entries()].sort((a, b) => b[0] - a[0]).map((entry) => entry[1].trim()).join("\n"));
+        }
+        const text = cleanExtractedText(pages.join("\n\n"));
+        if (tokenize(text).length < Math.max(25, pdf.numPages * 8)) {
+          logDebug("Peringatan: teks PDF sangat sedikit. Kemungkinan PDF hasil scan/gambar dan butuh OCR.");
+          if (els.ocrScan.checked) return runPdfOcr(file, pdfjs);
+        }
+        els.ocrStatus.textContent = els.ocrScan.checked ? "OCR status: idle" : "OCR status: off";
+        return { text, chapters: detectChapters(text), usedOcr: false };
+      } catch (error) {
+        const message = String(error?.message || error || "");
+        if (/Maximum call stack size exceeded/i.test(message)) {
+          logDebug("PDF parser stack overflow. Auto fallback ke OCR untuk file ini.");
+          return runPdfOcr(file, pdfjs);
+        }
+        throw error;
+      }
+    }
+
+    async function runPdfOcr(file, pdfjs) {
+      els.ocrStatus.textContent = "OCR status: running";
+      logDebug("Memulai OCR PDF...");
+      const ocrText = cleanExtractedText(await recognizeScannedPdf(file, pdfjs, {
+        onProgress: (value, label) => {
+          if (value != null) setUploadProgress(value);
+          if (label) setStatus(label);
+          if (label) logDebug(label);
+          assertNotAborted();
+        }
+      }));
+      els.ocrStatus.textContent = "OCR status: completed";
+      return { text: ocrText, chapters: detectChapters(ocrText), usedOcr: true };
+    }
+
+    async function ensureZip() {
+      if (!state.zipReady) {
+        state.zipReady = Promise.resolve(JSZip);
+      }
+      return state.zipReady;
+    }
+
+    async function readEpub(file) {
+      const JSZip = await ensureZip();
+      assertNotAborted();
+      setUploadProgress(8, "Membuka paket EPUB...");
+      const zip = await JSZip.loadAsync(await file.arrayBuffer());
+      const containerEntry = zip.file("META-INF/container.xml");
+      if (!containerEntry) throw new Error("Struktur EPUB tidak valid.");
+      const parser = new DOMParser();
+      const containerDoc = parser.parseFromString(await containerEntry.async("text"), "application/xml");
+      const opfPath = containerDoc.querySelector("rootfile")?.getAttribute("full-path");
+      if (!opfPath) throw new Error("File daftar isi EPUB tidak ditemukan.");
+      const opfEntry = zip.file(opfPath);
+      if (!opfEntry) throw new Error("Manifest EPUB tidak ditemukan.");
+      const opfDoc = parser.parseFromString(await opfEntry.async("text"), "application/xml");
+      const basePath = opfPath.split("/").slice(0, -1).join("/");
+      const manifest = new Map(Array.from(opfDoc.querySelectorAll("manifest item")).map((item) => [item.getAttribute("id"), item.getAttribute("href")]));
+      const spine = Array.from(opfDoc.querySelectorAll("spine itemref")).map((item) => item.getAttribute("idref"));
+      const tocHints = await extractEpubTocHints(zip, opfDoc, manifest);
+      const chunks = [];
+      const chapters = [];
+      let start = 0;
+      for (let i = 0; i < spine.length; i += 1) {
+        assertNotAborted();
+        const id = spine[i];
+        setUploadProgress(12 + Math.round((i / Math.max(spine.length, 1)) * 80), `Mengekstrak EPUB chapter ${i + 1} dari ${spine.length}...`);
+        const href = manifest.get(id);
+        if (!href) continue;
+        const path = [basePath, href].filter(Boolean).join("/").replace(/\\/g, "/");
+        const entry = zip.file(path);
+        if (!entry) continue;
+        const doc = parser.parseFromString(await entry.async("text"), "text/html");
+        const title = tocHints.get((href.split("/").pop() || "").toLowerCase()) || doc.querySelector("h1,h2,title")?.textContent?.trim() || href.split("/").pop() || "Chapter";
+        const text = cleanExtractedText(doc.body?.textContent || "");
+        if (!text) continue;
+        chapters.push({ title, start });
+        chunks.push(text);
+        start += tokenize(text).length;
+      }
+      return { text: chunks.join("\n\n"), chapters };
+    }
+
+    async function extractEpubTocHints(zip, opfDoc, manifest) {
+      const hints = new Map();
+      const addHint = (path, title) => {
+        const key = (path || "").split("#")[0].split("/").pop()?.toLowerCase();
+        if (key && title) hints.set(key, title.trim());
+      };
+      const navId = Array.from(opfDoc.querySelectorAll("manifest item")).find((item) => (item.getAttribute("properties") || "").includes("nav"))?.getAttribute("id");
+      if (navId) {
+        const navHref = manifest.get(navId);
+        const navEntry = zip.file(navHref) || zip.file(`OEBPS/${navHref}`) || zip.file(`OPS/${navHref}`);
+        if (navEntry) {
+          const navDoc = new DOMParser().parseFromString(await navEntry.async("text"), "text/html");
+          navDoc.querySelectorAll("a[href]").forEach((anchor) => addHint(anchor.getAttribute("href"), anchor.textContent || ""));
+        }
+      }
+      return hints;
+    }
+
+    els.loadTextBtn.addEventListener("click", () => loadDocument(els.textInput.value, "Teks ditempel"));
+    els.sampleBtn.addEventListener("click", () => {
+      els.textInput.value = sampleText;
+      loadDocument(sampleText, "Contoh speed reading");
+    });
+    els.clearBtn.addEventListener("click", () => {
+      pause();
+      state.words = [];
+      state.paragraphBreaks = [];
+      state.chapters = [];
+      state.bookmarks = [];
+      state.activeId = null;
+      state.index = 0;
+      state.sourceName = "";
+      els.textInput.value = "";
+      setStatus("");
+      renderChapters();
+      render();
+    });
+    els.forgetBtn.addEventListener("click", () => {
+      if (!state.activeId) return;
+      state.docs = state.docs.filter((doc) => doc.id !== state.activeId);
+      state.activeId = state.docs[0]?.id || null;
+      if (state.activeId) applyDoc(getActiveDoc());
+      else els.clearBtn.click();
+      writeStore();
+      renderLibrary();
+    });
+
+    els.libraryList.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-doc-id]");
+      if (!item) return;
+      const doc = state.docs.find((entry) => entry.id === item.dataset.docId);
+      if (!doc) return;
+      pause();
+      applyDoc(doc);
+      persistActive();
+      render();
+    });
+
+    els.chapterSelect.addEventListener("change", () => {
+      const chapter = state.chapters[Number(els.chapterSelect.value)];
+      if (!chapter) return;
+      state.index = Math.min(chapter.start, Math.max(state.words.length - 1, 0));
+      persistActive();
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      render();
+      if (state.playing) scheduleNext();
+    });
+
+    els.sentenceBackBtn.addEventListener("click", seekPreviousSentence);
+    els.replaySentenceBtn.addEventListener("click", replaySentence);
+    els.bookmarkBtn.addEventListener("click", addBookmark);
+    els.jumpBookmarkBtn.addEventListener("click", jumpLastBookmark);
+    els.bookmarkList.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-bookmark-index]");
+      if (!item) return;
+      state.index = Math.min(Number(item.dataset.bookmarkIndex), state.words.length - 1);
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.pauseParagraphBtn.addEventListener("click", () => {
+      state.pauseAtParagraph = !state.pauseAtParagraph;
+      render();
+    });
+
+    els.fileInput.addEventListener("change", (event) => handleFiles(event.target.files));
+    els.pickFileBtn.addEventListener("click", () => els.fileInput.click());
+    els.clearDebugBtn.addEventListener("click", () => {
+      els.debugLog.textContent = "Belum ada aktivitas upload.";
+    });
+    els.cancelParseBtn.addEventListener("click", () => {
+      if (!state.parseActive) {
+        setStatus("Tidak ada parsing aktif.");
+        return;
+      }
+      state.parseAbort = true;
+      setStatus("Membatalkan parsing...");
+      logDebug("Cancel diminta user");
+    });
+    els.retryOcrBtn.addEventListener("click", async () => {
+      if (!state.lastPdfFile) {
+        setStatus("Belum ada PDF terakhir untuk OCR retry.", "bad");
+        return;
+      }
+      const prev = els.ocrScan.checked;
+      els.ocrScan.checked = true;
+      await handleFile(state.lastPdfFile);
+      els.ocrScan.checked = prev;
+    });
+    els.runValidationBtn.addEventListener("click", async () => {
+      const fixtures = [
+        { name: "validation-txt-short", text: "Bab 1\n\nIni teks pendek untuk validasi parser dan chapter." },
+        { name: "validation-txt-medium", text: "CHAPTER 2\n\nSatu dua tiga. Empat lima enam.\n\nBAGIAN A\n\nParagraf baru untuk menguji split." }
+      ];
+      logDebug("Validation sprint dimulai");
+      for (const fixture of fixtures) {
+        const started = performance.now();
+        const cleaned = cleanExtractedText(fixture.text);
+        const words = tokenize(cleaned).length;
+        const chapters = detectChapters(cleaned).length;
+        const report = makeParseReport({
+          name: fixture.name,
+          type: "fixture",
+          bytes: fixture.text.length,
+          words,
+          chapters,
+          durationMs: performance.now() - started
+        });
+        state.parseReports = [report, ...state.parseReports].slice(0, 20);
+        logDebug(`Validation: ${report}`);
+      }
+      setStatus("Validation sprint selesai.", "good");
+    });
+    els.reloadAppBtn.addEventListener("click", async () => {
+      if ("serviceWorker" in navigator) {
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(registrations.map((registration) => registration.unregister()));
+      }
+      location.reload();
+    });
+    els.dropzone.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      els.dropzone.classList.add("dragging");
+    });
+    els.dropzone.addEventListener("dragleave", () => els.dropzone.classList.remove("dragging"));
+    els.dropzone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      els.dropzone.classList.remove("dragging");
+      handleFiles(event.dataTransfer.files);
+    });
+
+    els.fullscreenBtn.addEventListener("click", async () => {
+      document.body.classList.toggle("fullscreen-reader");
+      if (document.body.classList.contains("fullscreen-reader") && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen().catch(() => {});
+      } else if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      }
+      els.fullscreenBtn.textContent = document.body.classList.contains("fullscreen-reader") ? "Exit" : "Fullscreen";
+    });
+
+    els.playBtn.addEventListener("click", () => state.playing ? pause() : play());
+    els.backBtn.addEventListener("click", () => seek(-10));
+    els.forwardBtn.addEventListener("click", () => seek(10));
+    els.restartBtn.addEventListener("click", () => {
+      state.index = 0;
+      resetSession(state.session, state.index);
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.progress.addEventListener("input", () => {
+      state.index = Number(els.progress.value);
+      resetSession(state.session, state.index);
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.wpm.addEventListener("input", () => {
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.smartPacing.addEventListener("change", () => {
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.gradualWpm.addEventListener("change", () => {
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.gradualStartWpm.addEventListener("input", () => {
+      if (Number(els.gradualTargetWpm.value) < Number(els.gradualStartWpm.value)) {
+        els.gradualTargetWpm.value = els.gradualStartWpm.value;
+      }
+      state.playElapsedMs = 0;
+      if (state.playing) state.playSegmentStartedAt = Date.now();
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.gradualTargetWpm.addEventListener("input", () => {
+      if (Number(els.gradualTargetWpm.value) < Number(els.gradualStartWpm.value)) {
+        els.gradualStartWpm.value = els.gradualTargetWpm.value;
+      }
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.gradualMinutes.addEventListener("input", () => {
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.focusLetter.addEventListener("change", () => {
+      persistActive();
+      render();
+    });
+    els.intelligentPause.addEventListener("change", () => {
+      persistActive();
+      render();
+    });
+    els.nightMode.addEventListener("change", () => {
+      persistActive();
+      render();
+    });
+    els.dyslexiaFont.addEventListener("change", () => {
+      persistActive();
+      render();
+    });
+    els.goalType.addEventListener("change", () => {
+      state.goalStartWord = state.index;
+      state.playElapsedMs = 0;
+      persistActive();
+      render();
+    });
+    els.goalValue.addEventListener("input", () => {
+      persistActive();
+      render();
+    });
+    els.presetBeginner.addEventListener("click", () => {
+      els.wpm.value = "250";
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.presetFocus.addEventListener("click", () => {
+      els.wpm.value = "400";
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.presetSprint.addEventListener("click", () => {
+      els.wpm.value = "650";
+      persistActive();
+      render();
+      if (state.playing) scheduleNext();
+    });
+    els.addNoteBtn.addEventListener("click", () => {
+      if (!state.words.length) return;
+      const existing = state.bookmarkNotes?.[state.index] || "";
+      const note = window.prompt("Catatan untuk posisi ini:", existing);
+      if (note == null) return;
+      if (!state.bookmarkNotes) state.bookmarkNotes = {};
+      state.bookmarkNotes[state.index] = note.trim();
+      addBookmark();
+      persistActive();
+      renderBookmarks();
+    });
+    els.compSubmitBtn.addEventListener("click", () => {
+      const answer = (els.compAnswer.value || "").trim();
+      setStatus(answer.length > 8 ? "Comprehension check: oke." : "Comprehension check: jawab lebih lengkap ya.", answer.length > 8 ? "good" : "bad");
+      closeComprehensionModal();
+    });
+    els.compSkipBtn.addEventListener("click", () => {
+      setStatus("Comprehension check di-skip.", "");
+      closeComprehensionModal();
+    });
+    els.ocrScan.addEventListener("change", () => {
+      els.ocrStatus.textContent = els.ocrScan.checked ? "OCR status: ready (on)" : "OCR status: off";
+      persistActive();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.target.matches("textarea, input, select")) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        state.playing ? pause() : play();
+      }
+      if (event.key === "ArrowLeft") seek(-10);
+      if (event.key === "ArrowRight") seek(10);
+      if (event.key.toLowerCase() === "b") addBookmark();
+      if (event.key.toLowerCase() === "r") replaySentence();
+      if (event.key.toLowerCase() === "f") els.fullscreenBtn.click();
+      if (event.key.toLowerCase() === "o") els.ocrScan.click();
+      if (event.key.toLowerCase() === "x") els.cancelParseBtn.click();
+      if (event.key === "Escape" && !els.comprehensionModal.classList.contains("hidden")) closeComprehensionModal();
+    });
+
+    els.ocrStatus.textContent = "OCR status: off";
+    loadWeeklyStats();
+    await readStore();
+    if (state.activeId && getActiveDoc()) applyDoc(getActiveDoc());
+    renderLibrary();
+    renderChapters();
+    render();
+
+    if ("serviceWorker" in navigator && location.protocol !== "file:") {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    window.addEventListener("error", (event) => {
+      logDebug(`GlobalError: ${event.message || "unknown"}`);
+    });
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason?.message || String(event.reason || "unknown");
+      logDebug(`UnhandledPromise: ${reason}`);
+    });
+  </script>
+</body>
+</html>
